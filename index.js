@@ -1,10 +1,79 @@
+// index.js — Express server + REST API backed by Supabase
 import express from 'express';
+import { supabase } from './supabaseClient.js';
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
-app.get('/', (req, res) => {
-  res.send('Hello from Express!');
+app.use(express.json());            // read JSON request bodies
+app.use(express.static('public'));  // serve files in /public (index.html)
+
+// READ all books
+app.get('/api/books', async (req, res) => {
+  const { data, error } = await supabase
+    .from('books')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) return res.status(500).json({ error: error.message });
+  res.json(data);
+});
+
+// READ one book
+app.get('/api/books/:id', async (req, res) => {
+  const { data, error } = await supabase
+    .from('books')
+    .select('*')
+    .eq('id', req.params.id)
+    .maybeSingle();
+
+  if (error) return res.status(500).json({ error: error.message });
+  if (!data) return res.status(404).json({ error: 'Book not found' });
+  res.json(data);
+});
+
+// CREATE a book
+app.post('/api/books', async (req, res) => {
+  const { title, author, rating } = req.body;
+  if (!title || !author) {
+    return res.status(400).json({ error: 'title and author are required' });
+  }
+
+  const { data, error } = await supabase
+    .from('books')
+    .insert({ title, author, rating })
+    .select()
+    .single();
+
+  if (error) return res.status(500).json({ error: error.message });
+  res.status(201).json(data);
+});
+
+// UPDATE a book
+app.patch('/api/books/:id', async (req, res) => {
+  const { title, author, rating } = req.body;
+
+  const { data, error } = await supabase
+    .from('books')
+    .update({ title, author, rating })
+    .eq('id', req.params.id)
+    .select()
+    .maybeSingle();
+
+  if (error) return res.status(500).json({ error: error.message });
+  if (!data) return res.status(404).json({ error: 'Book not found' });
+  res.json(data);
+});
+
+// DELETE a book
+app.delete('/api/books/:id', async (req, res) => {
+  const { error } = await supabase
+    .from('books')
+    .delete()
+    .eq('id', req.params.id);
+
+  if (error) return res.status(500).json({ error: error.message });
+  res.status(204).end();
 });
 
 app.listen(PORT, () => {
